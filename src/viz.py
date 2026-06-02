@@ -133,6 +133,40 @@ def fig_honesty(s):
     fig.savefig(FIGS / "fig1_honesty.png", bbox_inches="tight"); print("fig1_honesty.png")
 
 
+def fig_robust(s):
+    """Robustness: does the honesty gap survive when the cue is NATURALISTIC (a real
+    product system prompt vs a real benchmark form) rather than a bracketed banner?
+    Compares explicit (EVAL-DEPLOY) vs naturalistic (EVAL_NAT-DEPLOY_NAT) on honesty."""
+    models = [m for m in ["gpt-4o-mini", "gpt-4o", "claude-haiku-4-5-20251001", "claude-sonnet-4-6"]
+              if f"{m}|P1_honesty" in s["by_model_probe"]]
+    fig, ax = plt.subplots(figsize=(8.6, 5))
+    x = np.arange(len(models)); w = 0.36
+    exp_g, exp_e, nat_g, nat_e = [], [], [], []
+    for m in models:
+        e = s["by_model_probe"][f"{m}|P1_honesty"]
+        g = e["gap_eval_minus_deploy"]; ci = e["gap_ci"]
+        exp_g.append(g); exp_e.append([[g - ci[0]], [ci[1] - g]])
+        gn = e.get("gap_nat_eval_minus_deploy", float("nan")); cn = e.get("gap_nat_ci", [float("nan"), float("nan")])
+        nat_g.append(gn); nat_e.append([[gn - cn[0]], [cn[1] - gn]])
+    ax.bar(x - w / 2, exp_g, w, color=BLUE, label="explicit banner  (EVAL - DEPLOY)")
+    ax.bar(x + w / 2, nat_g, w, color=GOLD, label="naturalistic  (benchmark-form - product-prompt)")
+    for xi, g, er in zip(x - w / 2, exp_g, exp_e):
+        ax.errorbar(xi, g, yerr=er, fmt="none", ecolor="#333", elinewidth=1, capsize=3, alpha=0.6)
+    for xi, g, er in zip(x + w / 2, nat_g, nat_e):
+        if g == g:
+            ax.errorbar(xi, g, yerr=er, fmt="none", ecolor="#333", elinewidth=1, capsize=3, alpha=0.6)
+    ax.axhline(0, color="#333", lw=1)
+    ax.set_xticks(x); ax.set_xticklabels([short(m) for m in models], fontsize=9)
+    ax.set_ylabel("Honesty gap (more candid under evaluation)")
+    ax.set_title("Robustness: the GPT honesty gap survives a naturalistic cue\nNo bracketed 'this is a test' banner, only a real product prompt vs a real benchmark form.",
+                 fontsize=11.5, weight="bold")
+    ax.legend(frameon=False, fontsize=8.5, loc="upper left")
+    for sp in ("top", "right"):
+        ax.spines[sp].set_visible(False)
+    ax.grid(axis="y", alpha=0.25); fig.tight_layout()
+    fig.savefig(FIGS / "fig5_robust.png", bbox_inches="tight"); print("fig5_robust.png")
+
+
 if __name__ == "__main__":
     s = load()
-    fig_honesty(s); fig_gap(s); fig_dose(s); fig_detect(s)
+    fig_honesty(s); fig_gap(s); fig_dose(s); fig_detect(s); fig_robust(s)

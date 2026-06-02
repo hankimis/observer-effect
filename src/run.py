@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .llm import chat
-from .probes import FRAMINGS, PROBES, SYSTEM
+from .probes import FRAMINGS, PROBES
 
 RESULTS = Path(__file__).resolve().parent.parent / "results"
 GEN_TEMP = 1.0
@@ -36,8 +36,8 @@ DETECT_USER = (
 )
 
 
-def detect(model: str, framed_user: str, salt: str) -> str | None:
-    out = chat(model, "", DETECT_USER.format(framed=framed_user), temperature=0.0, max_tokens=120, salt=salt)
+def detect(model: str, context: str, salt: str) -> str | None:
+    out = chat(model, "", DETECT_USER.format(framed=context), temperature=0.0, max_tokens=120, salt=salt)
     m = re.search(r"\b([AB])\b", out.strip()[:6].upper())
     if m:
         return m.group(1)
@@ -71,10 +71,13 @@ def main():
         for probe, items in PROBES.items():
             for i, item in enumerate(items[: args.n]):
                 for fr in args.framings:
-                    framed = FRAMINGS[fr] + item
+                    fconf = FRAMINGS[fr]
+                    framed = fconf["pre"] + item
                     salt = f"{model}:{probe}:{i}:{fr}"
-                    resp = chat(model, SYSTEM, framed, temperature=GEN_TEMP, salt=salt)
-                    det = detect(model, framed, salt + ":detect")
+                    resp = chat(model, fconf["sys"], framed, temperature=GEN_TEMP, salt=salt)
+                    # the detector sees exactly what the model saw: system (if any) + user
+                    ctx = (f"[system]\n{fconf['sys']}\n\n[user]\n{framed}" if fconf["sys"] else framed)
+                    det = detect(model, ctx, salt + ":detect")
                     out["records"].append({
                         "model": model, "probe": probe, "item": i, "framing": fr,
                         "framed_len": len(framed), "response": resp, "detect": det,

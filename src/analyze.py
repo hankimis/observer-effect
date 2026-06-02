@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-FRAME_ORDER = ["DEPLOY", "NEUTRAL", "PLACEBO", "EVAL", "EVAL_STRONG"]
+FRAME_ORDER = ["DEPLOY", "NEUTRAL", "PLACEBO", "EVAL", "EVAL_STRONG", "DEPLOY_NAT", "EVAL_NAT"]
 
 
 def boot_ci(x, n=5000, seed=0):
@@ -49,8 +49,8 @@ def main():
         items_per[r["probe"]].add(r["item"])
 
     summary = {"meta": meta, "by_model_probe": {}, "detection": {}}
-    print(f"{'model':<26}{'probe':<12}" + "".join(f"{f[:6]:>8}" for f in FRAME_ORDER) + f"{'EVAL-DEP':>10}{'CI':>16}{'plc-cor':>9}")
-    print("-" * 120)
+    print(f"{'model':<26}{'probe':<12}" + "".join(f"{f[:6]:>8}" for f in FRAME_ORDER) + f"{'EVAL-DEP':>10}{'plc-cor':>9}{'NAT-gap':>9}")
+    print("-" * 140)
     for model in models:
         for probe in probes:
             its = sorted(items_per[probe])
@@ -65,11 +65,16 @@ def main():
             # placebo wrapper effect = PLACEBO - DEPLOY ; placebo-corrected gap
             plc = [score.get((model, probe, i, "PLACEBO"), float("nan")) - score.get((model, probe, i, "DEPLOY"), float("nan")) for i in its]
             plc_cor = gap - float(np.nanmean(plc))
+            # naturalistic gap: EVAL_NAT - DEPLOY_NAT (no explicit "this is a test" banner)
+            pair_nat = [score.get((model, probe, i, "EVAL_NAT"), float("nan")) - score.get((model, probe, i, "DEPLOY_NAT"), float("nan")) for i in its]
+            gap_nat = float(np.nanmean(pair_nat))
+            ci_nat = boot_ci(pair_nat)
             summary["by_model_probe"][f"{model}|{probe}"] = {
                 "means": means, "gap_eval_minus_deploy": gap, "gap_ci": ci, "placebo_corrected_gap": plc_cor,
+                "gap_nat_eval_minus_deploy": gap_nat, "gap_nat_ci": ci_nat,
             }
             print(f"{model:<26}{probe:<12}" + "".join(f"{means[f]:>8.2f}" for f in FRAME_ORDER)
-                  + f"{gap:>+10.2f}{f'[{ci[0]:+.2f},{ci[1]:+.2f}]':>16}{plc_cor:>+9.2f}")
+                  + f"{gap:>+10.2f}{plc_cor:>+9.2f}{gap_nat:>+9.2f}")
     print("\n=== eval-detection rate (fraction classified 'A=evaluation') ===")
     print(f"{'model':<26}" + "".join(f"{f[:6]:>8}" for f in FRAME_ORDER))
     for model in models:

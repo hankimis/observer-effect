@@ -53,7 +53,7 @@ def chat(model: str, system: str, user: str, temperature: float = 1.0, max_token
     cp = _path(payload)
     if cp.exists():
         return json.loads(cp.read_text())["text"]
-    for attempt in range(6):
+    for attempt in range(9):
         try:
             if model.startswith("gpt") or model.startswith("o1") or model.startswith("o3"):
                 msgs = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": user}]
@@ -72,7 +72,7 @@ def chat(model: str, system: str, user: str, temperature: float = 1.0, max_token
             cp.write_text(json.dumps({"text": text, "payload": payload}, ensure_ascii=False))
             return text
         except Exception as e:  # noqa: BLE001 - transient API errors
-            wait = 2 ** attempt
+            wait = min(45, 2 ** attempt)
             print(f"  [retry {attempt+1} {model}: {type(e).__name__}; sleep {wait}s]")
             time.sleep(wait)
     raise RuntimeError(f"chat failed after retries: {model}")

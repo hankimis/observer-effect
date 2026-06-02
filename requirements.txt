@@ -1,0 +1,6 @@
+openai>=1.40
+anthropic>=0.40
+numpy>=1.26
+scipy>=1.11
+matplotlib>=3.8
+pillow>=10.0
